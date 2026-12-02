@@ -81,12 +81,21 @@ artifact-generation failure until its exception has been reviewed and committed.
      - 'example-lib@1.2.3'
    ```
 
+   Keep `minimumReleaseAgeExcludePrune: true` in the same file as a standing
+   setting, so pnpm drops an exception automatically once the lockfile no longer
+   resolves that version.
+
 3. To let the bot generate artifacts, merge the reviewed exception into the base
    branch in a separate PR first, then request rebase/retry on the Renovate PR.
    To finish the same PR manually, update the exception, lockfile and derived
    declarations/outputs yourself and finish the PR without requesting bot regeneration.
 4. Require policy, frozen installation and the consumer's tests on the final SHA.
-   Remove the exception after the version has passed the consumer's full delay.
+   Pruning removes an exception only when the lockfile stops resolving that
+   version; an exception whose version is still in use stays even after the
+   version has aged past the delay. That leftover is inert, because the aged
+   version would pass the age check without the exception, but remove it
+   manually once the version has passed the consumer's full delay so the list
+   only ever holds live exceptions.
 
 Human commits stop ordinary bot updates. Forced regeneration reconstructs the
 update from the base branch and can discard exceptions that exist only on the PR

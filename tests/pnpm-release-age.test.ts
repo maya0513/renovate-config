@@ -55,6 +55,7 @@ for (const [name, yaml, passes] of [
   ['explicit locked validation', `${policy}trustLockfile: false\n`, true],
   ['version-specific security exception', `${policy}minimumReleaseAgeExclude:\n  - example@1.2.3\n`, true],
   ['scoped exact prerelease exception', `${policy}minimumReleaseAgeExclude:\n  - '@example/tool@1.2.3-rc.1'\n`, true],
+  ['version-specific exception with pruning enabled', `${policy}minimumReleaseAgeExclude:\n  - example@1.2.3\nminimumReleaseAgeExcludePrune: true\n`, true],
   ['package-wide exception', `${policy}minimumReleaseAgeExclude:\n  - example\n`, false],
   ['wildcard exception', `${policy}minimumReleaseAgeExclude:\n  - '@example/*'\n`, false],
   ['version range exception', `${policy}minimumReleaseAgeExclude:\n  - 'example@^1.2.3'\n`, false],
