@@ -16,7 +16,7 @@ export function fixture(t: TestContext, options: ViteplusOptions = {}) {
   const bundled = options.major ? '6.0.1' : options.declarations ? '5.0.2' : '5.0.1';
   const initialCoverage = options.aligned ? bundled : '5.0.3';
   const workspace = (options.ageBlocked
-    ? "minimumReleaseAge: 10080\nminimumReleaseAgeStrict: true\nminimumReleaseAgeIgnoreMissingTime: false\n" +
+    ? "minimumReleaseAge: 10080\nminimumReleaseAgeStrict: true\nminimumReleaseAgeIgnoreMissingTime: false\nminimumReleaseAgeExcludePrune: true\n" +
       (options.ageBlockedExisting ? "minimumReleaseAgeExclude:\n  - 'existing@1.0.0'\n" : '')
     : '') + "packages: ['.']\noverrides:\n  'vite@*': 'npm:@voidzero-dev/vite-plus-core@1.0.0'\n" +
     "  'vitest@*': '5.0.1'\n" + "peerDependencyRules:\n  allowedVersions:\n    vite: '1'\n";
@@ -52,7 +52,7 @@ export function fixture(t: TestContext, options: ViteplusOptions = {}) {
 import fs from 'node:fs';
 const args = process.argv.slice(2);
 if (args[0] === '--version') { console.log('12.10.1'); process.exit(0); }
-if (args[0] === 'config') { console.log(JSON.stringify({minimumReleaseAge:10080,minimumReleaseAgeStrict:true,minimumReleaseAgeIgnoreMissingTime:false})); process.exit(0); }
+if (args[0] === 'config') { console.log(JSON.stringify({minimumReleaseAge:10080,minimumReleaseAgeStrict:true,minimumReleaseAgeIgnoreMissingTime:false,minimumReleaseAgeExcludePrune:true})); process.exit(0); }
 fs.appendFileSync(${JSON.stringify(pnpmLog)}, JSON.stringify(args) + '\\n');
 if (${Boolean(options.fail)}) process.exit(1);
 if (${Boolean(options.ageBlocked)} && args[0] === 'install') {

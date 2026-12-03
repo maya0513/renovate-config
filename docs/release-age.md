@@ -16,6 +16,7 @@ Track a root `pnpm-workspace.yaml` containing:
 minimumReleaseAge: 10080 # minutes: seven days
 minimumReleaseAgeStrict: true
 minimumReleaseAgeIgnoreMissingTime: false
+minimumReleaseAgeExcludePrune: true
 ```
 
 Longer delays are accepted. Explicitly configured ages default to strict mode in
@@ -93,9 +94,11 @@ resolve.
      - 'example-lib@1.2.3'
    ```
 
-   Keep `minimumReleaseAgeExcludePrune: true` in the same file as a standing
-   setting, so pnpm drops an exception automatically once the lockfile no longer
-   resolves that version.
+   The required `minimumReleaseAgeExcludePrune: true` above makes pnpm drop an
+   exception automatically once the lockfile no longer resolves that version;
+   the policy check rejects consumers that omit it or disable it, so exemption
+   lists — including exemptions the shared generation adds when it heals a
+   release-age refusal — stay limited to live entries everywhere.
 
 3. To let the bot generate artifacts in a case the shared generation did not heal,
    merge the reviewed exception into the base

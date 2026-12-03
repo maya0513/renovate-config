@@ -12,7 +12,7 @@ import { fixture as artifactFixture, git, write } from './helpers/pnpm-artifacts
 const actionPath = new URL('../.github/actions/pnpm-outputs/', import.meta.url).pathname;
 const action = parse(readFileSync(join(actionPath, 'action.yml'), 'utf8'));
 const policyStep = action.runs.steps.find((step: { id?: string }) => step.id === 'policy');
-const policy = 'minimumReleaseAge: 10080\nminimumReleaseAgeStrict: true\nminimumReleaseAgeIgnoreMissingTime: false\n';
+const policy = 'minimumReleaseAge: 10080\nminimumReleaseAgeStrict: true\nminimumReleaseAgeIgnoreMissingTime: false\nminimumReleaseAgeExcludePrune: true\n';
 // Six-day-old releases pass pnpm's built-in one-day delay, but must still fail
 // our seven-day policy. An eight-day-old release must remain selectable.
 const fresh = new Date(Date.now() - 6 * 24 * 60 * 60 * 1000).toISOString();
@@ -55,7 +55,8 @@ for (const [name, yaml, passes] of [
   ['explicit locked validation', `${policy}trustLockfile: false\n`, true],
   ['version-specific security exception', `${policy}minimumReleaseAgeExclude:\n  - example@1.2.3\n`, true],
   ['scoped exact prerelease exception', `${policy}minimumReleaseAgeExclude:\n  - '@example/tool@1.2.3-rc.1'\n`, true],
-  ['version-specific exception with pruning enabled', `${policy}minimumReleaseAgeExclude:\n  - example@1.2.3\nminimumReleaseAgeExcludePrune: true\n`, true],
+  ['missing exemption pruning', policy.replace('minimumReleaseAgeExcludePrune: true\n', ''), false],
+  ['exemption pruning disabled', policy.replace('ExcludePrune: true', 'ExcludePrune: false'), false],
   ['package-wide exception', `${policy}minimumReleaseAgeExclude:\n  - example\n`, false],
   ['wildcard exception', `${policy}minimumReleaseAgeExclude:\n  - '@example/*'\n`, false],
   ['version range exception', `${policy}minimumReleaseAgeExclude:\n  - 'example@^1.2.3'\n`, false],

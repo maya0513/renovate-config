@@ -15,6 +15,7 @@ rootの`pnpm-workspace.yaml`を追跡し、次を設定してください。
 minimumReleaseAge: 10080 # 分単位。7日
 minimumReleaseAgeStrict: true
 minimumReleaseAgeIgnoreMissingTime: false
+minimumReleaseAgeExcludePrune: true
 ```
 
 14日など、より長い待機も認めます。対応するpnpmでは待機期間を明示するとstrictが既定に
@@ -83,8 +84,10 @@ artifact生成に失敗する場合があります。
      - 'example-lib@1.2.3'
    ```
 
-   同じファイルに `minimumReleaseAgeExcludePrune: true` を常設しておくと、その版を
-   lockfileがもう解決しなくなった時点で、pnpmが例外を自動で取り除きます。
+   上記の必須設定 `minimumReleaseAgeExcludePrune: true` により、その版をlockfileが
+   もう解決しなくなった時点で、pnpmが例外を自動で取り除きます。省略・無効化は
+   方針チェックでエラーになります。これにより、共通生成が回復時に足した例外を
+   含め、例外リストはどこでも生きた例外だけに保たれます。
 
 3. 共通生成で回復しなかったケースでBotへ生成を任せる場合は、例外を先に別の
    レビュー済みPRでbaseへ反映し、その後でRenovate PRのrebase/retryを依頼します。

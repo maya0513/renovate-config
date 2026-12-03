@@ -169,7 +169,7 @@ export function write(root: string, path: string, content: string): void {
   writeFileSync(join(root, path), content);
 }
 
-export const releaseAgePolicy = 'minimumReleaseAge: 10080\nminimumReleaseAgeStrict: true\nminimumReleaseAgeIgnoreMissingTime: false\n';
+export const releaseAgePolicy = 'minimumReleaseAge: 10080\nminimumReleaseAgeStrict: true\nminimumReleaseAgeIgnoreMissingTime: false\nminimumReleaseAgeExcludePrune: true\n';
 
 function readOutputs(path: string): Record<string, string> {
   return Object.fromEntries(readFileSync(path, 'utf8').split('\n').filter(Boolean).map((line) => {
@@ -209,7 +209,7 @@ export function fixture(t: TestContext, files: Record<string, string> = { 'mise.
   const fallback = join(root, 'fallback'); mkdirSync(fallback);
   writeFileSync(join(bin, 'pnpm'), `#!/bin/sh
 if [ "$1" = --version ]; then echo 12.10.1; fi
-if [ "$1" = config ]; then echo '{"minimumReleaseAge":10080,"minimumReleaseAgeStrict":true,"minimumReleaseAgeIgnoreMissingTime":false}'; fi
+if [ "$1" = config ]; then echo '{"minimumReleaseAge":10080,"minimumReleaseAgeStrict":true,"minimumReleaseAgeIgnoreMissingTime":false,"minimumReleaseAgeExcludePrune":true}'; fi
 `, { mode: 0o755 });
   const log = join(root, 'mise.log');
   writeFileSync(log, '');
