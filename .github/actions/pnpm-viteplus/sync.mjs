@@ -144,6 +144,139 @@ const pnpm = (...args) => execFileSync('pnpm', [
   '--pm-on-fail=error',
 ], { stdio: 'inherit' });
 
+// Captured variant of pnpm() for paths that must inspect a failure before
+// deciding how to proceed. Captured output is forwarded untouched.
+const pnpmCapture = (args) => spawnSync('pnpm', [
+  ...args, '--ignore-scripts', '--ignore-pnpmfile',
+  '--pm-on-fail=error',
+], { encoding: 'utf8' });
+const forward = (result) => {
+  if (result.stdout) process.stdout.write(result.stdout);
+  if (result.stderr) process.stderr.write(result.stderr);
+};
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Package names whose resolution pnpm refused on release-age grounds. The
+// version pnpm names is only the first immature candidate it considered:
+// exempting that version makes pnpm settle for it even when a newer version
+// in the same range is the one the update needs, so the named version must
+// never be exempted directly.
+const blockedByReleaseAge = (output) => {
+  if (!output.includes('ERR_PNPM_NO_MATURE_MATCHING_VERSION')) return [];
+  const names = new Set();
+  for (const match of output.matchAll(/^\s+(\S+) was published at /gm)) {
+    const name = match[1].slice(0, match[1].lastIndexOf('@'));
+    if (name) names.add(name);
+  }
+  return [...names];
+};
+
+// Versions of one package resolved in the final lockfile document.
+const resolvedVersions = (name) => {
+  const lock = readFileSync('pnpm-lock.yaml', 'utf8').split(/^---[ \t]*\r?$/m).at(-1);
+  const pattern = new RegExp(`^ {2}'?${escapeRegExp(name)}@([^(:\\s'"]+)`);
+  const versions = new Set();
+  let section = '';
+  for (const line of lock.split('\n')) {
+    if (/^[^\s#]/.test(line)) section = /^([A-Za-z]+):/.exec(line)?.[1] ?? '';
+    if (section !== 'packages' && section !== 'snapshots') continue;
+    const match = pattern.exec(line);
+    if (match) versions.add(match[1]);
+  }
+  return [...versions];
+};
+
+const exemptionPattern = /^((?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*@(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?)$/;
+
+// Entries already listed under minimumReleaseAgeExclude in the workspace.
+const existingExemptions = (workspace) => {
+  const entries = [];
+  let inside = false;
+  for (const line of workspace.split('\n')) {
+    if (/^minimumReleaseAgeExclude:\s*(?:#.*)?$/.test(line)) { inside = true; continue; }
+    if (inside) {
+      const item = /^\s+-\s*['"]?([^'"\s#]+)['"]?\s*(?:#.*)?$/.exec(line);
+      if (item) { entries.push(item[1]); continue; }
+      if (/^\S/.test(line)) inside = false;
+    }
+  }
+  return entries;
+};
+
+// Append exact-version exemptions to pnpm-workspace.yaml, preserving the
+// file's existing text. Only the block-sequence form is edited; any other
+// shape is refused rather than rewritten.
+const addExemptions = (workspace, additions) => {
+  for (const entry of additions) assert.match(entry, exemptionPattern, `Refusing a non-exact release-age exemption: ${entry}`);
+  const lines = workspace.split('\n');
+  const roots = lines.map((line, index) => /^minimumReleaseAgeExclude:\s*(?:#.*)?$/.test(line) ? index : -1).filter(index => index >= 0);
+  assert(roots.length <= 1, 'Ambiguous minimumReleaseAgeExclude');
+  const render = (entry, indent) => [
+    `${indent}# Exempted by dependency-artifacts generation: blocked by minimumReleaseAge during regeneration`,
+    `${indent}- '${entry}'`,
+  ];
+  if (roots.length === 1) {
+    let end = roots[0] + 1;
+    let indent = '  ';
+    while (end < lines.length && (!lines[end].trim() || /^\s|^#/.test(lines[end]))) {
+      const item = /^(\s+)-\s/.exec(lines[end]);
+      if (item) indent = item[1];
+      end++;
+    }
+    const fresh = additions.filter(entry => !existingExemptions(workspace).includes(entry));
+    lines.splice(end, 0, ...fresh.flatMap(entry => render(entry, indent)));
+    return lines.join('\n');
+  }
+  assert(!/^minimumReleaseAgeExclude:/m.test(workspace), 'Unsupported minimumReleaseAgeExclude form');
+  const anchors = lines.map((line, index) => /^minimumReleaseAge(?:IgnoreMissingTime|Strict)?:/.test(line) ? index : -1).filter(index => index >= 0);
+  assert(anchors.length > 0, 'Cannot place minimumReleaseAgeExclude without a minimumReleaseAge setting');
+  lines.splice(Math.max(...anchors) + 1, 0, 'minimumReleaseAgeExclude:', ...additions.flatMap(entry => render(entry, '  ')));
+  return lines.join('\n');
+};
+
+// One resolving install. When the release-age gate refuses versions the
+// branch itself updates, learn the versions resolution actually picks from
+// a probe whose package-wide exemptions exist only on its command line,
+// then persist exact-version exemptions for those versions alone and
+// resolve again under the workspace's own policy.
+function regenerate() {
+  for (let round = 0; round < 4; round++) {
+    const result = pnpmCapture(['install', '--no-frozen-lockfile']);
+    if (result.status === 0) { forward(result); return; }
+    const blocked = blockedByReleaseAge(`${result.stdout ?? ''}\n${result.stderr ?? ''}`);
+    if (blocked.length === 0 || round === 3) { forward(result); assert.equal(result.status, 0, 'Dependency regeneration failed'); }
+    const workspace = readFileSync('pnpm-workspace.yaml', 'utf8');
+    const exempted = existingExemptions(workspace);
+    const previous = new Map(blocked.map(name => [name, resolvedVersions(name)]));
+    const probe = pnpmCapture(['install', '--no-frozen-lockfile',
+      ...exempted.map(entry => `--config.minimum-release-age-exclude=${entry}`),
+      ...blocked.map(name => `--config.minimum-release-age-exclude=${name}`)]);
+    if (probe.status !== 0) { forward(probe); assert.equal(probe.status, 0, 'Release-age probe install failed'); }
+    const additions = blocked.flatMap(name => resolvedVersions(name)
+      .filter(version => !previous.get(name).includes(version))
+      .map(version => `${name}@${version}`))
+      .filter(entry => !exempted.includes(entry));
+    assert(additions.length > 0, 'Release-age regeneration made no progress');
+    writeFileSync('pnpm-workspace.yaml', addExemptions(workspace, additions));
+    console.log(`minimumReleaseAge exemptions added during generation: ${additions.join(', ')}`);
+  }
+}
+
+// The first install normally replays the branch's lockfile. A branch whose
+// declarations moved without a regenerated lockfile — the shape a
+// release-age refusal leaves behind — cannot start there: regenerate
+// first, then replay. Callers in verification mode never reach this.
+function installInitial(before) {
+  const result = pnpmCapture(['install', '--frozen-lockfile']);
+  if (result.status === 0) { forward(result); return; }
+  const output = `${result.stdout ?? ''}\n${result.stderr ?? ''}`;
+  if (!output.includes('ERR_PNPM_OUTDATED_LOCKFILE')) { forward(result); assert.equal(result.status, 0, 'Initial frozen install failed'); }
+  regenerate();
+  pnpm('install', '--frozen-lockfile');
+  before[0] = readFileSync(declarations[0], 'utf8');
+  before[1] = readFileSync(declarations[1], 'utf8');
+}
+
 function synchronize() {
   const preceding = process.env.PREPARATION_STATE ? readPreparation(process.env.PREPARATION_STATE) : undefined;
   const explicit = process.env.VERIFY_ONLY;
@@ -168,7 +301,8 @@ function synchronize() {
     assert.equal(typeof coverage, 'string', '@vitest/coverage-v8 must be declared as a version string in devDependencies');
     assert.match(coverage, /^\d+(?:\.\d+\.\d+)?$/, 'Coverage must use a major-only declaration or an exact stable version');
   }
-  pnpm('install', '--frozen-lockfile');
+  if (process.env.VERIFY_ONLY === 'true') pnpm('install', '--frozen-lockfile');
+  else installInitial(before);
   const vp = manifest(packagePath('vite-plus'));
   const bundled = vp.dependencies?.vitest;
   assert.equal(typeof bundled, 'string', 'Vite+ must declare its bundled Vitest');
@@ -200,7 +334,7 @@ function synchronize() {
     const result = verifyGraph();
     assert.equal(result.status, 0, result.stderr || String(result.error));
   } else if (state.declarations.some((text, index) => text !== before[index])) {
-    pnpm('install', '--no-frozen-lockfile');
+    regenerate();
   } else if (hasCoverage && verifyGraph().status !== 0) {
     pnpm('update', `@vitest/coverage-v8@${bundled}`, '--no-save');
   }

@@ -64,6 +64,36 @@ test('aligned verification needs no credentials and creates no payload, commit o
   assert(!f.calls().includes('"update"'));
 });
 
+test('generation exempts the resolved version when the release-age gate blocks a branch update', t => {
+  const f = fixture(t, { ageBlocked: true });
+  f.update();
+  const workspace = readFileSync(join(f.repo, 'pnpm-workspace.yaml'), 'utf8');
+  assert.match(workspace, /minimumReleaseAgeExclude:\n {2}# Exempted by dependency-artifacts generation: blocked by minimumReleaseAge during regeneration\n {2}- 'other@2\.0\.1'/);
+  assert(!workspace.includes('other@2.0.0'));
+  const lock = readFileSync(join(f.repo, 'pnpm-lock.yaml'), 'utf8');
+  assert(lock.includes('other@2.0.1'));
+  assert(!lock.includes('other@2.0.0'));
+  assert(f.calls().includes('--config.minimum-release-age-exclude=other'));
+  const changed = git(f.repo, 'diff', '--name-only', f.base, 'HEAD').split('\n');
+  assert(changed.includes('pnpm-workspace.yaml'));
+  assert(changed.includes('pnpm-lock.yaml'));
+});
+
+test('generation appends exemptions to an existing block without disturbing it', t => {
+  const f = fixture(t, { ageBlocked: true, ageBlockedExisting: true });
+  f.update();
+  const workspace = readFileSync(join(f.repo, 'pnpm-workspace.yaml'), 'utf8');
+  assert.match(workspace, /minimumReleaseAgeExclude:\n {2}- 'existing@1\.0\.0'\n {2}# Exempted by dependency-artifacts generation: blocked by minimumReleaseAge during regeneration\n {2}- 'other@2\.0\.1'/);
+});
+
+test('verification never adds release-age exemptions', t => {
+  const f = fixture(t, { ageBlocked: true });
+  assert.throws(() => f.prepare({ VERIFY_ONLY: 'true' }));
+  const workspace = readFileSync(join(f.repo, 'pnpm-workspace.yaml'), 'utf8');
+  assert(!workspace.includes('minimumReleaseAgeExclude'));
+  f.assertNoPayload();
+});
+
 for (const condition of ['import', 'types'] as const) {
   const transitive = {
     name: 'transitive', version: '1.0.0', type: 'module',
