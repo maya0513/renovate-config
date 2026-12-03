@@ -42,6 +42,9 @@ try {
   if (config.minimumReleaseAgeIgnoreMissingTime !== false) {
     fail('Set minimumReleaseAgeIgnoreMissingTime: false; packages without publication timestamps must not bypass the policy.');
   }
+  if (config.minimumReleaseAgeExcludePrune !== true) {
+    fail('Set minimumReleaseAgeExcludePrune: true; exceptions must be dropped once the lockfile no longer resolves them.');
+  }
   if (config.trustLockfile !== undefined && config.trustLockfile !== false) {
     fail('trustLockfile must be false; frozen installs must retain pnpm lockfile policy verification.');
   }

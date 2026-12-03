@@ -90,7 +90,7 @@ test('verification never adds release-age exemptions', t => {
   const f = fixture(t, { ageBlocked: true });
   assert.throws(() => f.prepare({ VERIFY_ONLY: 'true' }));
   const workspace = readFileSync(join(f.repo, 'pnpm-workspace.yaml'), 'utf8');
-  assert(!workspace.includes('minimumReleaseAgeExclude'));
+  assert(!workspace.includes('minimumReleaseAgeExclude:\n'));
   f.assertNoPayload();
 });
 
