@@ -335,11 +335,13 @@ test('repository tool updates group npm and mise per tool and preserve manual ma
 
 test('mise-pnpm is opt-in and leaves npm artifact generation and maintenance enabled', async () => {
   const optConfig = mergeChildConfig(config, optional('mise-pnpm'));
-  for (const [manager, datasource] of [['npm', 'npm'], ['mise', 'github-releases']] as const) {
-    const normal = await flattenUpdates(config, { [manager]: [{ packageFile: 'fixture', deps: [dep('pnpm', 'patch', '12.0.0', '12.0.1', datasource)] }] });
+  for (const [manager, datasource, lockFile] of [['npm', 'npm', 'pnpm-lock.yaml'], ['mise', 'github-releases', 'mise.lock']] as const) {
+    // Renovate only schedules lock file maintenance for managers whose
+    // extraction lists lock files when a lock file is actually present.
+    const normal = await flattenUpdates(config, { [manager]: [{ packageFile: 'fixture', lockFiles: [lockFile], deps: [dep('pnpm', 'patch', '12.0.0', '12.0.1', datasource)] }] });
     assert.equal(normal.find(update => !update.isLockFileMaintenance)?.skipArtifactsUpdate, false);
     assert(normal.some(update => update.isLockFileMaintenance));
-    const selected = await flattenUpdates(optConfig, { [manager]: [{ packageFile: 'fixture', deps: [dep('unrelated', 'patch', '1.0.0', '1.0.1', datasource)] }] });
+    const selected = await flattenUpdates(optConfig, { [manager]: [{ packageFile: 'fixture', lockFiles: [lockFile], deps: [dep('unrelated', 'patch', '1.0.0', '1.0.1', datasource)] }] });
     assert.equal(selected.find(update => !update.isLockFileMaintenance)?.skipArtifactsUpdate, manager === 'mise');
     assert.equal(selected.some(update => update.isLockFileMaintenance), manager === 'npm');
   }
