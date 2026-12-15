@@ -42,7 +42,7 @@ if [[ "$group_count" != 0 ]]; then
   jq -j '.[] | .lockfile + "\u0000"' "$RUNNER_TEMP/lock-groups.json" > "$RUNNER_TEMP/group-lockfiles"
   while IFS= read -r -d '' lock; do
     if ! git ls-files --error-unmatch -- "$lock" > /dev/null 2>&1 ||
-       ! tr '\0' '\n' < "$lockfiles" | grep -Fxq -- "$lock"; then
+       ! grep -Fxq -- "$lock" < <(tr '\0' '\n' < "$lockfiles"); then
       echo "::error::lock-groups names an untracked or unselected lockfile: $lock"
       exit 1
     fi
