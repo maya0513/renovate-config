@@ -148,7 +148,8 @@ jobs:
             fi
           done < "$RUNNER_TEMP/publish-changes"
           # Dependency artifacts must be ordinary files, never symlinks or submodules.
-          if git diff --cached --raw | grep -Eq '^:[0-9]{6} (120000|160000) '; then
+          raw_diff=$(git diff --cached --raw)
+          if grep -Eq '^:[0-9]{6} (120000|160000) ' <<< "$raw_diff"; then
             echo '::error::Prepared artifacts must be regular files'
             exit 1
           fi
