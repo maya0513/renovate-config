@@ -50,7 +50,7 @@ mise tool validation: `mise-pnpm` compares locked and running versions, rather t
 | Declaration | Requirement |
 | --- | --- |
 | mise Node/pnpm | Exact versions, majors or other mise-supported selectors. Each tool must resolve to one installed version under locked operation |
-| Root `packageManager` | Required as `pnpm@x.y.z`, matching the locked pnpm version. Standard integrity suffixes are preserved |
+| Root `packageManager` | Required when using `mise-pnpm`, as `pnpm@x.y.z` matching the locked pnpm version. Standard integrity suffixes are preserved. Configurations that do not use `mise-pnpm` do not need this declaration |
 | `engines.node` | Optional compatibility range, evaluated by pnpm itself |
 | Adopted majors and `@types/node` | Chosen by consumers |
 
@@ -86,7 +86,7 @@ mise + Vite+:
     post-update-paths: ${{ env.POST_UPDATE_PATHS }}
 ```
 
-Without Vite+, omit its step and `viteplus-state`. Export `base`, `changed` and `artifact-id` from the final step as preparation job outputs. This repository's [verification caller](../.github/workflows/ci.yml) and [update caller](../.github/workflows/update.yml) demonstrate mise + pnpm.
+Without Vite+, omit its step and `viteplus-state`. Export `base`, `changed` and `artifact-id` from the final step as preparation job outputs.
 
 Vite+ without mise: after checkout and Node/pnpm preparation, invoke these components without `preparation-state` or `mise-state`. Update callers add `verify-only: 'false'` only to the `viteplus` step.
 

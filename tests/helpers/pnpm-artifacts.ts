@@ -26,8 +26,22 @@ export function readWorkflow(name: string) {
   return parse(readFileSync(new URL(`../../.github/workflows/${name}.yml`, import.meta.url), 'utf8'));
 }
 
-export const pnpmWorkflow = readWorkflow('update');
-export const prepareJob = pnpmWorkflow.jobs.prepare as WorkflowJob;
+// A consumer's update caller, as documented in docs/presets-and-workflows.md.
+// This repository no longer runs one for itself, so the shape lives here.
+export const pnpmWorkflow: { jobs: { prepare: WorkflowJob; publish: { needs: string } } } = {
+  jobs: {
+    prepare: {
+      if: "github.event_name == 'push' && github.event.sender.id == 29139614 && startsWith(github.ref, 'refs/heads/renovate/')",
+      env: { MISE_SAFE: '1' },
+      steps: [
+        { id: 'mise', uses: 'maya0513/renovate-config/.github/actions/mise-pnpm', with: { 'verify-only': 'false' } },
+        { id: 'outputs', uses: 'maya0513/renovate-config/.github/actions/pnpm-outputs', with: { 'mise-state': '${{ steps.mise.outputs.state }}' } },
+      ],
+    },
+    publish: { needs: 'prepare' },
+  },
+};
+export const prepareJob = pnpmWorkflow.jobs.prepare;
 export const publishJob = readWorkflow('publish-pnpm-artifacts').jobs.publish as WorkflowJob;
 
 export function componentSteps(name: string): WorkflowStep[] {

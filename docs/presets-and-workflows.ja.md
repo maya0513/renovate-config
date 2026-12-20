@@ -49,7 +49,7 @@ mise構成の整合検査：`mise-pnpm`は宣言文字列や実行ファイル�
 | 記述 | 条件 |
 | --- | --- |
 | miseのNode・pnpm | 完全バージョン、majorなどmiseが扱える指定。lockedで各ツールが一つのインストール済み版に解決されること |
-| rootの`packageManager` | `pnpm@x.y.z`が必要。miseのlocked pnpm版と一致させる。標準的なintegrity suffixは保持 |
+| rootの`packageManager` | `mise-pnpm`を使う場合に`pnpm@x.y.z`が必要。miseのlocked pnpm版と一致させる。標準的なintegrity suffixは保持。`mise-pnpm`を使わない構成ではこの宣言は不要 |
 | `engines.node` | 任意。互換性の範囲として記述でき、pnpm標準の評価に従う |
 | 採用major・`@types/node` | 利用先が決定 |
 
@@ -85,7 +85,7 @@ mise＋Vite+：
     post-update-paths: ${{ env.POST_UPDATE_PATHS }}
 ```
 
-Vite+なし：`viteplus`ステップと`viteplus-state`入力を省きます。準備ジョブの`outputs`には、最後のステップから`base`・`changed`・`artifact-id`を公開します。本リポジトリの[検証caller](../.github/workflows/ci.yml)と[更新caller](../.github/workflows/update.yml)がmise＋pnpmの実例です。
+Vite+なし：`viteplus`ステップと`viteplus-state`入力を省きます。準備ジョブの`outputs`には、最後のステップから`base`・`changed`・`artifact-id`を公開します。
 
 miseなしのVite+：checkoutとNode・pnpmの準備後に、次の部品を呼びます。`preparation-state`・`mise-state`は省略します。更新callerでは`viteplus`ステップだけに`verify-only: 'false'`を追加します。
 

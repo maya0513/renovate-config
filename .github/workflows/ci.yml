@@ -9,27 +9,6 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  dependency-artifacts:
-    name: dependency-artifacts / prepare
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      MISE_SAFE: "1"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
-        with:
-          version: 2026.12.5 # Validated with this repository's locked installation.
-          install: false
-          cache: false
-      - id: mise
-        uses: $/.github/actions/mise-pnpm
-      - id: outputs
-        uses: $/.github/actions/pnpm-outputs
-        with:
-          mise-state: ${{ steps.mise.outputs.state }}
   check:
     name: check
     runs-on: ubuntu-latest

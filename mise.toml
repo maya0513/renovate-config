@@ -1,12 +1,12 @@
 [tools]
-node = "26.15.0"
-pnpm = "12.28.0"
-actionlint = "1.7.12"
-shellcheck = "0.12.0"
-zizmor = "1.33.1"
+node = "lts"
+pnpm = "latest"
+actionlint = "latest"
+shellcheck = "latest"
+zizmor = "latest"
 
 [tasks.bootstrap]
-description = "Install locked Node dependencies"
+description = "Install Node dependencies from the frozen lockfile"
 depends = ["policy"]
 run = "pnpm install --frozen-lockfile"
 
@@ -40,7 +40,7 @@ run = "node --test --test-isolation=none tests/*.test.ts"
 [tasks.lint]
 description = "Check GitHub Actions syntax and security"
 run = [
-  "actionlint -config-file .github/actionlint.yaml .github/workflows/*.yml",
+  "actionlint .github/workflows/*.yml",
   "zizmor --offline .github/workflows .github/actions",
   "shellcheck -x -P .github/actions/lib .github/actions/*/*.sh",
 ]

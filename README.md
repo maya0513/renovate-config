@@ -48,4 +48,4 @@ Preparation and verification use composite actions. When using generation, prepa
 Input-free pnpm verification needs only an ordinary CI call, with no update caller
 or publishing workflow. Projects that do not use pnpm need none of these pnpm components.
 
-For local development, run `mise install --locked`, then `mise run check` to validate configuration, TypeScript, regression tests, workflows and internal actions.
+For local development, run `mise install`, then `mise run check` to validate configuration, TypeScript, regression tests, workflows and internal actions.
