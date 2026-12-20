@@ -113,6 +113,14 @@ test('generation accepts exemption pruning during synchronization regeneration',
   assert.equal(parse(workspace).overrides['vitest@*'], '5.0.2');
 });
 
+test('synchronization ignores Vite+ internals reached through an unrelated Vite consumer', t => {
+  const f = fixture(t, { exact: true, declarations: true, viteConsumer: true });
+  f.update();
+  const workspace = parse(readFileSync(join(f.repo, 'pnpm-workspace.yaml'), 'utf8'));
+  assert.equal(workspace.overrides['vite@*'], 'npm:@voidzero-dev/vite-plus-core@1.0.1');
+  assert.equal(workspace.overrides['vitest@*'], '5.0.2');
+});
+
 for (const condition of ['import', 'types'] as const) {
   const transitive = {
     name: 'transitive', version: '1.0.0', type: 'module',

@@ -10,7 +10,7 @@ export interface ViteplusOptions {
   instance?: boolean; symlink?: boolean; fail?: boolean; mutate?: boolean;
   unrelated?: boolean; unrelatedVersion?: boolean; unfixed?: boolean; viteChanged?: boolean; invalidCore?: boolean;
   ageBlocked?: boolean; ageBlockedExisting?: boolean;
-  ageBlockedSync?: boolean; pruneOnSync?: boolean;
+  ageBlockedSync?: boolean; pruneOnSync?: boolean; viteConsumer?: boolean;
 }
 export function fixture(t: TestContext, options: ViteplusOptions = {}) {
   const env = { HAS_MISE: 'true', HAS_VITEPLUS: 'true', NO_CHANGE: options.miseChanges ? '0' : '1' };
@@ -24,7 +24,7 @@ export function fixture(t: TestContext, options: ViteplusOptions = {}) {
   const f = artifactFixture(t, {
     '.gitignore': 'node_modules/\n.cache/\n',
     'mise.lock': 'old lock\n',
-    'package.json': `${JSON.stringify({ type: 'module', engines: { node: process.versions.node }, packageManager: 'pnpm@12.10.1', devDependencies: { 'vite-plus': '1', ...(options.noCoverage ? {} : { '@vitest/coverage-v8': options.major ? '5' : options.exact ? '5.0.3' : options.declarations ? '5' : bundled }), ...(options.unrelatedVersion ? { other: '^1.0.0' } : {}), ...(options.ageBlocked ? { other: '^2.0.0' } : {}) } }, null, 2)}\n`,
+    'package.json': `${JSON.stringify({ type: 'module', engines: { node: process.versions.node }, packageManager: 'pnpm@12.10.1', devDependencies: { 'vite-plus': '1', ...(options.noCoverage ? {} : { '@vitest/coverage-v8': options.major ? '5' : options.exact ? '5.0.3' : options.declarations ? '5' : bundled }), ...(options.unrelatedVersion || options.viteConsumer ? { other: '^1.0.0' } : {}), ...(options.ageBlocked ? { other: '^2.0.0' } : {}) } }, null, 2)}\n`,
     'pnpm-workspace.yaml': options.workspace ?? (options.declarations ? workspace : workspace.replace('vite-plus-core@1.0.0', 'vite-plus-core@1.0.1')),
     'pnpm-lock.yaml': `lockfileVersion: '9.0'\npackages:\n  vitest@${options.declarations ? '5.0.1' : bundled}:\n${options.duplicate ? '  vitest@5.0.9:\n' : ''}  coverage@${initialCoverage}:\n${options.ageBlocked ? '  other@1.0.0:\n' : options.ageBlockedSync ? '  other@2.0.0:\n' : ''}`,
   }, env);
@@ -42,7 +42,12 @@ export function fixture(t: TestContext, options: ViteplusOptions = {}) {
     rmSync(join(f.repo, 'node_modules/@vitest/coverage-v8'), { recursive: true });
     symlinkSync('../coverage-old', join(f.repo, 'node_modules/@vitest/coverage-v8'));
   }
-  pkg('vite', { name: options.alias ? 'vite' : '@voidzero-dev/vite-plus-core', version: options.declarations && !options.aligned ? '1.0.0' : '1.0.1' });
+  pkg('vite', { name: options.alias ? 'vite' : '@voidzero-dev/vite-plus-core', version: options.declarations && !options.aligned ? '1.0.0' : '1.0.1',
+    ...(options.viteConsumer ? { dependencies: { 'core-dep': '1.0.0' } } : {}) });
+  if (options.viteConsumer) {
+    pkg('other', { name: 'other', version: '1.0.0', dependencies: { vite: '^1.0.0' } });
+    pkg('core-dep', { name: 'core-dep', version: '1.0.0' });
+  }
   if (options.unrelatedVersion) {
     pkg('other', { name: 'other', version: '1.0.0', dependencies: { transitive: '^1.0.0' } });
     pkg('transitive', { name: 'transitive', version: '1.0.0' });
@@ -100,7 +105,8 @@ if (args[0] === 'update' || args.includes('--no-frozen-lockfile')) {
   if (${Boolean(options.instance)}) fs.rmSync('node_modules/@vitest/coverage-v8/node_modules', {recursive:true,force:true});
   fs.writeFileSync('node_modules/@vitest/coverage-v8/package.json', JSON.stringify({name:'@vitest/coverage-v8',version:${JSON.stringify(bundled)}}));
   fs.writeFileSync('node_modules/vitest/package.json', JSON.stringify({name:'vitest',version:${JSON.stringify(bundled)}}));
-  fs.writeFileSync('node_modules/vite/package.json', JSON.stringify({name:${JSON.stringify(options.alias ? 'vite' : '@voidzero-dev/vite-plus-core')},version:'1.0.1'}));
+  fs.writeFileSync('node_modules/vite/package.json', JSON.stringify({name:${JSON.stringify(options.alias ? 'vite' : '@voidzero-dev/vite-plus-core')},version:'1.0.1'${options.viteConsumer ? ",dependencies:{'core-dep':'1.1.0'}" : ''}}));
+  if (${Boolean(options.viteConsumer)}) fs.writeFileSync('node_modules/core-dep/package.json', JSON.stringify({name:'core-dep',version:'1.1.0'}));
   fs.writeFileSync('pnpm-lock.yaml', "lockfileVersion: '9.0'\\npackages:\\n  vitest@${bundled}:\\n  coverage@${bundled}:\\n" + (${Boolean(options.ageBlocked || options.ageBlockedSync)} ? "  other@" + JSON.parse(fs.readFileSync('node_modules/other/package.json', 'utf8')).version + ":\\n" : ""));
 }
 `, { mode: 0o755 });

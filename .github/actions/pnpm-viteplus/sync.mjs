@@ -25,10 +25,17 @@ const packagePath = (name, from = require) => {
   }
   throw Object.assign(new Error(`Cannot resolve package manifest: ${name}`), { code: 'MODULE_NOT_FOUND' });
 };
+// The synchronized graph is verified separately. Its packages must not be
+// recorded as unrelated wherever they are reached: consumers such as Astro
+// or Tailwind depend on the vite alias, so walking their trees would
+// otherwise record Vite+ internals and reject every Vite+ update that
+// changes them.
+const synchronized = new Set(['vite-plus', '@vitest/coverage-v8', 'vitest', 'vite', '@voidzero-dev/vite-plus-core']);
 const unrelated = project => {
   const versions = new Map();
   const visited = new Set();
   const visit = (name, from, optional = false) => {
+    if (synchronized.has(name)) return;
     let path;
     try { path = realpathSync(packagePath(name, from)); }
     catch (error) { if (optional && error.code === 'MODULE_NOT_FOUND') return; throw error; }
@@ -44,9 +51,7 @@ const unrelated = project => {
     }
   };
   for (const name of Object.keys({ ...project.dependencies, ...project.devDependencies, ...project.optionalDependencies })) {
-    if (name !== 'vite-plus' && name !== '@vitest/coverage-v8') {
-      visit(name, require, Object.hasOwn(project.optionalDependencies ?? {}, name));
-    }
+    visit(name, require, Object.hasOwn(project.optionalDependencies ?? {}, name));
   }
   return Object.fromEntries([...versions].sort(([a], [b]) => a.localeCompare(b)).map(([name, values]) => [name, [...values].sort()]));
 };
