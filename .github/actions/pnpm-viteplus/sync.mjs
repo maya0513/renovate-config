@@ -338,6 +338,14 @@ function synchronize() {
   } else if (hasCoverage && verifyGraph().status !== 0) {
     pnpm('update', `@vitest/coverage-v8@${bundled}`, '--no-save');
   }
+  if (process.env.VERIFY_ONLY !== 'true') {
+    // Regeneration legitimately rewrites pnpm-workspace.yaml: healing adds
+    // exact-version exemptions and pruning drops obsolete ones. Record the
+    // workspace generation produced so the guards below and in final
+    // validation reject only later changes. package.json stays strict.
+    state.declarations[1] = readFileSync(declarations[1], 'utf8');
+    writeFileSync(statePath, JSON.stringify(state));
+  }
   pnpm('install', '--frozen-lockfile');
   const result = verifyGraph();
   assert.equal(result.status, 0, result.stderr || String(result.error));

@@ -94,6 +94,25 @@ test('verification never adds release-age exemptions', t => {
   f.assertNoPayload();
 });
 
+test('generation exempts the resolved version when synchronization regeneration hits the release-age gate', t => {
+  const f = fixture(t, { exact: true, declarations: true, ageBlockedSync: true });
+  f.update();
+  const workspace = readFileSync(join(f.repo, 'pnpm-workspace.yaml'), 'utf8');
+  assert.match(workspace, /minimumReleaseAgeExclude:\n {2}# Exempted by dependency-artifacts generation: blocked by minimumReleaseAge during regeneration\n {2}- 'other@2\.0\.1'/);
+  assert.equal(parse(workspace).overrides['vitest@*'], '5.0.2');
+  const changed = git(f.repo, 'diff', '--name-only', f.base, 'HEAD').split('\n');
+  assert(changed.includes('pnpm-workspace.yaml'));
+  assert(changed.includes('pnpm-lock.yaml'));
+});
+
+test('generation accepts exemption pruning during synchronization regeneration', t => {
+  const f = fixture(t, { exact: true, declarations: true, pruneOnSync: true });
+  f.update();
+  const workspace = readFileSync(join(f.repo, 'pnpm-workspace.yaml'), 'utf8');
+  assert(!workspace.includes('existing@1.0.0'));
+  assert.equal(parse(workspace).overrides['vitest@*'], '5.0.2');
+});
+
 for (const condition of ['import', 'types'] as const) {
   const transitive = {
     name: 'transitive', version: '1.0.0', type: 'module',
