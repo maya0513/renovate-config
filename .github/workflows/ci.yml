@@ -21,5 +21,7 @@ jobs:
         with:
           version: 2026.12.5
           cache: false
+      - name: Install fixed executable pairs for transition regression tests
+        run: mise run test:tools
       - name: Validate configuration, workflows, and regression cases
         run: mise run check

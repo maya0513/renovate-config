@@ -265,7 +265,9 @@ test('locked pnpm version mismatch fails despite matching declaration and execut
   f.assertUnpublished(); f.assertNoPayload();
 });
 
-test('an actually different Node executable fails even if metadata claims the declared version', t => {
+test('an actually different Node executable fails even if metadata claims the declared version', {
+  skip: process.env.CI ? false : 'fixture executable tests run in CI only',
+}, t => {
   const versions = JSON.parse(execFileSync('mise', ['-C', fileURLToPath(new URL('./fixtures/', import.meta.url)), 'ls', '--current', '--json', 'node'], { encoding: 'utf8' }));
   const different = versions.find((tool: { version: string }) => tool.version !== process.versions.node);
   assert(different?.installed, 'Run mise run test:tools');
