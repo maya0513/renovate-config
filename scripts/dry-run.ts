@@ -14,7 +14,6 @@ const sourceFiles = [
   'pnpm-lock.yaml',
   'pnpm-workspace.yaml',
   'mise.toml',
-  'mise.lock',
   '.github',
 ];
 

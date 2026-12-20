@@ -10,7 +10,7 @@ source "$ACTION_PATH/../lib/snapshot.sh"
 if [[ -s "$lockfiles" || "$HAS_VITEPLUS" == true ]]; then
   if [[ -n "$POST_UPDATE_TASK" ]]; then
     snapshot_dependencies > "$RUNNER_TEMP/dependencies-before-task"
-    mise install --locked
+    if [[ "$HAS_MISE" != false ]]; then mise install --locked; fi
     MISE_SAFE=0 mise run -- "$POST_UPDATE_TASK"
     if ! snapshot_dependencies > "$RUNNER_TEMP/dependencies-after-task" ||
        ! cmp -s "$RUNNER_TEMP/dependencies-before-task" "$RUNNER_TEMP/dependencies-after-task"; then

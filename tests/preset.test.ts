@@ -37,7 +37,7 @@ await initLogger();
 // Renovate may reset localDir during Git recovery. Never point it at source files.
 const temporary = mkdtempSync(join(tmpdir(), 'renovate-config-preset-test-'));
 const repository = join(temporary, 'repository');
-for (const name of ['mise.toml', 'mise.lock', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', '.github']) {
+for (const name of ['mise.toml', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', '.github']) {
   cpSync(new URL(`../${name}`, import.meta.url), join(repository, name), { recursive: true });
 }
 const previousGlobalConfig = GlobalConfig.get();
@@ -278,16 +278,18 @@ test('artifact status reports failures only', async () => {
   }
 });
 
-test('npm artifact generation selects the exact Node and pnpm versions declared in mise', async () => {
-  const tools = await extractMise(readFileSync(new URL('../mise.toml', import.meta.url), 'utf8'), 'mise.toml');
-  assert(tools);
-  const pkg = lazyLoadPackageJson('.');
-  const node = await getNodeToolConstraint(config, [], '.', pkg);
+test('npm artifact generation selects exact Node and pnpm versions from declarations', async () => {
+  // Consumers using mise-pnpm declare exact versions; this repository does not.
+  const directory = join(repository, 'exact-selection');
+  mkdirSync(directory);
+  writeFileSync(join(directory, 'package.json'), JSON.stringify({
+    engines: { node: '26.0.0' }, packageManager: 'pnpm@12.0.0',
+  }));
+  const pkg = lazyLoadPackageJson('exact-selection');
+  const node = await getNodeToolConstraint(config, [], 'exact-selection', pkg);
   const pnpm = getPackageManagerVersion('pnpm', await pkg.getValue());
-  assert.equal(node.constraint, tools.deps.find(dep => dep.depName === 'node')?.currentValue);
-  assert.equal(pnpm, tools.deps.find(dep => dep.depName === 'pnpm')?.currentValue);
-  assert.match(node.constraint!, /^\d+\.\d+\.\d+$/);
-  assert.match(pnpm!, /^\d+\.\d+\.\d+$/);
+  assert.equal(node.constraint, '26.0.0');
+  assert.equal(pnpm, '12.0.0');
 });
 
 test('Renovate can pin artifact Node independently of the application engines range', async () => {
@@ -304,21 +306,15 @@ test('Renovate can pin artifact Node independently of the application engines ra
   assert(extracted?.deps.some(dep => dep.depName === 'node' && dep.currentValue === '^24 || ^26'));
 });
 
-test('repository tool updates group npm and mise per tool and preserve manual majors', async () => {
+test('tool updates group npm and mise per tool and preserve manual majors', async () => {
   const ownConfig: RenovateConfig = JSON.parse(readFileSync(new URL('../renovate.json', import.meta.url), 'utf8'));
   const ownResolved = mergeChildConfig(config, await resolveLocalConfig(preset, ownConfig));
-  const npm = await extractNpm(readFileSync(new URL('../package.json', import.meta.url), 'utf8'), 'package.json', {});
-  const mise = await extractMise(readFileSync(new URL('../mise.toml', import.meta.url), 'utf8'), 'mise.toml');
-  assert(npm && mise);
   for (const type of ['minor', 'major'] as const) {
-    const decorate = (dependency: PackageDependency): PackageDependency => ({
-      ...dependency,
-      currentVersion: '1.0.0',
-      updates: dep(dependency.depName!, type, '1.0.0', type === 'minor' ? '1.1.0' : '2.0.0').updates,
-    });
+    const make = (datasource: string) => ['node', 'pnpm'].map(name =>
+      dep(name, type, '1.0.0', type === 'minor' ? '1.1.0' : '2.0.0', datasource));
     const result: BranchUpgradeConfig[] = (await flattenUpdates(ownResolved, {
-      npm: [{ packageFile: 'package.json', deps: npm.deps.filter(dep => dep.depName === 'node' || dep.depName === 'pnpm').map(decorate) }],
-      mise: [{ packageFile: 'mise.toml', deps: mise.deps.filter(dep => dep.depName === 'node' || dep.depName === 'pnpm').map(decorate) }],
+      npm: [{ packageFile: 'package.json', deps: make('npm') }],
+      mise: [{ packageFile: 'mise.toml', deps: make('github-releases') }],
     })).filter(update => !update.isLockFileMaintenance);
     assert.equal(result.length, 4);
     const node = result.filter(update => update.depName === 'node');
@@ -368,14 +364,15 @@ test('Vite+ leaves independent nested projects eligible for updates and manual m
   }
 });
 
-test('repository mise tools use exact patch versions matching the lockfile', async () => {
+test('repository mise tools follow lts/latest without a lockfile', async () => {
   const extracted = await extractMise(readFileSync(new URL('../mise.toml', import.meta.url), 'utf8'), 'mise.toml');
   assert(extracted?.deps.length);
-  assert.deepEqual(extracted.lockFiles, ['mise.lock']);
+  assert.deepEqual(
+    Object.fromEntries(extracted.deps.map(dependency => [dependency.depName, dependency.currentValue])),
+    { actionlint: 'latest', node: 'lts', pnpm: 'latest', shellcheck: 'latest', zizmor: 'latest' },
+  );
   for (const dependency of extracted.deps) {
-    assert(dependency.currentValue && dependency.lockedVersion);
-    assert.match(dependency.currentValue, /^\d+\.\d+\.\d+$/);
-    assert.equal(dependency.currentValue, dependency.lockedVersion);
+    assert.equal(dependency.lockedVersion, undefined);
     assert.equal(dependency.allowedVersions, undefined);
     assert.notEqual(dependency.isLockfileOnly, true);
   }
@@ -384,24 +381,18 @@ test('repository mise tools use exact patch versions matching the lockfile', asy
 test('mise lockfile updates preserve the major requests in the source config', async () => {
   // Consumers can still use major-only selectors with the shared preset.
   const content = '[tools]\nnode = "24"\n';
-  const extracted = await extractMise(content, 'mise.toml');
-  const node = extracted?.deps.find((dependency) => dependency.depName === 'node');
-  assert(node?.lockedVersion);
-  const [major, minor] = node.lockedVersion.split('.').map(Number);
-  assert(major !== undefined && minor !== undefined);
-  const newVersion = `${major}.${minor + 1}.0`;
   const result = updateLockedDependency({
     packageFile: 'mise.toml',
     packageFileContent: content,
     lockFile: 'mise.lock',
-    lockFileContent: readFileSync(new URL('../mise.lock', import.meta.url), 'utf8'),
+    lockFileContent: readFileSync(new URL('./fixtures/ranges.lock', import.meta.url), 'utf8'),
     depName: 'node',
-    currentVersion: node.lockedVersion,
-    newVersion,
+    currentVersion: '24.21.0',
+    newVersion: '24.22.0',
   });
   assert.equal(result.status, 'updated');
   assert.equal(result.files?.['mise.toml'], content);
-  assert(result.files?.['mise.lock']?.includes(`version = "${newVersion}"`));
+  assert(result.files?.['mise.lock']?.includes('version = "24.22.0"'));
 });
 
 test('npm caret ranges keep in-range declarations and propose manual major updates', async () => {

@@ -23,17 +23,11 @@ test('only the real Renovate sender on a Renovate push can regenerate locks', ()
   assert.equal(allowed('workflow_dispatch', 123, 'refs/heads/main', 'human', true), false);
 });
 
-test('verification is called on every CI event without App credentials and cannot push', () => {
+test('this repository CI runs only its check job, without App credentials', () => {
   const ci = readWorkflow('ci');
   assert.deepEqual(Object.keys(ci.on).sort(), ['pull_request', 'push', 'workflow_dispatch']);
-  const verification = ci.jobs['dependency-artifacts'];
-  assert.equal(verification.if, undefined);
-  assert.equal(verification.secrets, undefined);
-  assert(!JSON.stringify(verification).includes('app-private-key'));
-  const mise = verification.steps.find((step: { id?: string }) => step.id === 'mise');
-  const outputs = verification.steps.find((step: { id?: string }) => step.id === 'outputs');
-  assert.equal(mise.with?.['verify-only'], undefined);
-  assert.equal(outputs.with['verify-only'], undefined);
+  assert.deepEqual(Object.keys(ci.jobs), ['check']);
+  assert(!JSON.stringify(ci).includes('app-private-key'));
   assert(!JSON.stringify(prepareJob).includes('app-private-key'));
   assert.equal(pnpmWorkflow.jobs.publish.needs, 'prepare');
 });
