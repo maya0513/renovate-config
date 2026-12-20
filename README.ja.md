@@ -43,4 +43,4 @@ Vite+部品はmiseを必要としません。NixなどによるNode・pnpmの準
 
 入力なしでpnpmを検証するだけなら通常CIの呼び出しだけでよく、更新用caller・公開workflowは不要です。pnpmを使わないプロジェクトでは、これらのpnpm部品も不要です。
 
-ローカル開発では`mise install`の後に`mise run check`を実行すると、設定・TypeScript・回帰テスト・workflow・内部actionを検証できます。
+ローカル開発では`mise install`の後に`mise run check`を実行すると、設定・TypeScript・回帰テスト・workflow・内部actionを検証できます。`tests/fixtures`の固定された古いNodeとpnpmの組を使うテストはCIでのみ実行されるため、ローカル実行でそれらの版が入ることはありません。

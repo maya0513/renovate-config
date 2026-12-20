@@ -29,12 +29,12 @@ depends = ["bootstrap"]
 run = "pnpm exec tsc --noEmit"
 
 [tasks."test:tools"]
-description = "Install the fixed executable pairs used by transition regression tests"
+description = "Install the fixed executable pairs used by CI-only transition regression tests"
 run = "mise -C tests/fixtures install node pnpm"
 
 [tasks.test]
 description = "Run preset and reusable workflow regression tests"
-depends = ["bootstrap", "test:tools"]
+depends = ["bootstrap"]
 run = "node --test --test-isolation=none tests/*.test.ts"
 
 [tasks.lint]

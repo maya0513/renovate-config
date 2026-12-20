@@ -106,7 +106,7 @@ test('pnpm release-age action never prints registry credentials', t => {
 });
 
 for (const manager of ['current', '12.10.1']) {
-test(`real pnpm (${manager}) enforces seven days during maintenance and native in-range updates, with only the reviewed security version exempted`, { timeout: 60_000 }, async t => {
+test(`real pnpm (${manager}) enforces seven days during maintenance and native in-range updates, with only the reviewed security version exempted`, { timeout: 60_000, skip: manager === 'current' || process.env.CI ? false : 'fixture executable tests run in CI only' }, async t => {
   const f = fixture(t, manager);
   const registry = await packageRegistry(t, f.root, [f.version]);
   registry.publish('ordinary', '1.0.0', { transitive: '^1.0.0' });
@@ -157,7 +157,7 @@ test(`real pnpm (${manager}) enforces seven days during maintenance and native i
   assert.equal(readFileSync(join(f.root, 'pnpm-workspace.yaml'), 'utf8'), exception);
 });
 
-test(`real pnpm (${manager}) frozen validation rejects an immature locked graph without repairing it`, { timeout: 60_000 }, async t => {
+test(`real pnpm (${manager}) frozen validation rejects an immature locked graph without repairing it`, { timeout: 60_000, skip: manager === 'current' || process.env.CI ? false : 'fixture executable tests run in CI only' }, async t => {
   const f = fixture(t, manager);
   const registry = await packageRegistry(t, f.root, [f.version]);
   registry.publish('immature', '1.0.0', {}, fresh);
@@ -181,7 +181,7 @@ test(`real pnpm (${manager}) frozen validation rejects an immature locked graph 
   assert.equal(readFileSync(join(f.root, 'pnpm-workspace.yaml'), 'utf8'), policy);
 });
 
-test(`real pnpm (${manager}) rejects registry dependencies without publication timestamps`, { timeout: 60_000 }, async t => {
+test(`real pnpm (${manager}) rejects registry dependencies without publication timestamps`, { timeout: 60_000, skip: manager === 'current' || process.env.CI ? false : 'fixture executable tests run in CI only' }, async t => {
   const f = fixture(t, manager);
   const registry = await packageRegistry(t, f.root, [f.version]);
   registry.publish('undated', '1.0.0', {}, null);
@@ -195,7 +195,7 @@ test(`real pnpm (${manager}) rejects registry dependencies without publication t
   assert.equal(readFileSync(join(f.root, 'pnpm-workspace.yaml'), 'utf8'), policy);
 });
 
-test(`real pnpm (${manager}) rejects immature exact dependencies bundled by an aged Vite+ release`, { timeout: 60_000 }, async t => {
+test(`real pnpm (${manager}) rejects immature exact dependencies bundled by an aged Vite+ release`, { timeout: 60_000, skip: manager === 'current' || process.env.CI ? false : 'fixture executable tests run in CI only' }, async t => {
   const f = fixture(t, manager);
   const registry = await packageRegistry(t, f.root, [f.version]);
   registry.publish('vitest', '5.0.2', {}, fresh);

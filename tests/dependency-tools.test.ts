@@ -9,6 +9,9 @@ import { packageRegistry } from './helpers/package-registry.ts';
 
 interface Tool { version: string; install_path: string; installed: boolean }
 const configuration = fileURLToPath(new URL('./fixtures/', import.meta.url));
+// These tests need the fixed old executable pairs from tests/fixtures, which
+// are installed only in CI so local runs do not accumulate old versions.
+const ciOnly = process.env.CI ? false : 'fixture executable tests run in CI only';
 function tools(name: string): Tool[] {
   const versions: Tool[] = JSON.parse(execFileSync('mise', ['-C', configuration, 'ls', '--current', '--json', name], { encoding: 'utf8' }));
   assert.equal(versions.length, 2, `Declare two ${name} versions in the test mise configuration`);
@@ -17,7 +20,7 @@ function tools(name: string): Tool[] {
 }
 
 for (const engines of [undefined, { node: '>=24 <27' }, { node: '<1' }]) {
-  test(`real locked mise ranges and pnpm ${engines ? `evaluate engines ${engines.node}` : 'allow absent engines'}`, { timeout: 60_000 }, async t => {
+  test(`real locked mise ranges and pnpm ${engines ? `evaluate engines ${engines.node}` : 'allow absent engines'}`, { timeout: 60_000, skip: ciOnly }, async t => {
     const f = fixture(t, {
       '.gitignore': 'node_modules/\n',
       'mise.toml': '[tools]\nnode = "24"\npnpm = "12"\n',
@@ -68,7 +71,7 @@ for (const engines of [undefined, { node: '>=24 <27' }, { node: '<1' }]) {
 
 for (const viteplus of [false, true]) {
   for (const transition of ['node', 'pnpm', 'node+pnpm', 'pnpm-downgrade'] as const) {
-    test(`actual ${transition} executables with ${viteplus ? 'mise + Vite+' : 'mise + pnpm'} produce frozen-verifiable output`, { timeout: 60_000 }, async t => {
+    test(`actual ${transition} executables with ${viteplus ? 'mise + Vite+' : 'mise + pnpm'} produce frozen-verifiable output`, { timeout: 60_000, skip: ciOnly }, async t => {
       const nodes = tools('node'); const managers = tools('pnpm');
       const previousNode = nodes[0]!;
       const selectedNode = transition.includes('node') ? nodes[1]! : previousNode;
